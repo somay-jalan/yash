@@ -1,6 +1,6 @@
 # Selecting regions from the published source contexts
 
-The question is whether changing the peptide score changes **which 25-residue windows are selected**. [Design #4](../design-4/README.md) is the comparator. The implementation starts with source contexts and the available evidence audits at [d3ccd53](https://github.com/popvax/yash/tree/d3ccd53176a3ccce14ab2a63382c3f766a794800). It reads the final 22-row list for comparison only after choosing windows. This is a bounded reconstruction of the selection step. Earlier discovery and the choice of which transcripts received detailed review can still reflect historical binding predictions.
+The [ensemble analysis](../presentation-ensemble/README.md) builds on [PR #1](https://github.com/somay-jalan/yash/pull/1). It changes how the six allele ranks are obtained for each peptide context. [Design #4](../design-4/README.md) remains the reference for comparing the final sequences. The implementation starts with source contexts and the available evidence audits at [d3ccd53](https://github.com/popvax/yash/tree/d3ccd53176a3ccce14ab2a63382c3f766a794800). It reads the final 22-row list for comparison only after choosing windows. This is a bounded reconstruction of the selection step. Earlier discovery and the choice of which transcripts received detailed review can still reflect historical binding predictions.
 
 ## Candidate reconstruction
 
@@ -18,6 +18,10 @@ The [splice and CTA audits](../design-3-read-audit/outputs/) cover five candidat
 
 Each candidate contributes 8–11-mers overlapping the source target. Junctions of zero width require residues on both sides. We preserve the relevant recorded reference and patient-normal exclusions. For the reconstructed spans we also scan fusion targets against Ensembl release 103 and the archived patient-normal contexts. For the intentional self antigen PRAME we allow a PRAME match and reject matches to other genes in the additional reference scan. This conservative choice need not reproduce a broader historical CTA exemption. The repository's [hydropathy screen](../../src/yash_vaccine/hydrophobicity.py) excludes any window with a 19-residue mean above 1.6. The separate evidence ledger includes failures that never yielded a window.
 
+## Which sequences count toward training overlap?
+
+The [local audit](../presentation-ensemble/training_overlap.py) counts 2,914 distinct 8–11-residue peptide sequences across eligible windows. The [selection function](rerank.py#L112-L140) groups windows by event and chooses the one with the highest point sum. The 24 winners contain 920 distinct targets from the original pool. A peptide present in both a winning and a losing window counts once in each pool. There is no peptide quota. The [overlap results and commands](../presentation-ensemble/README.md#recompute-yash-training-overlap) use the same exact-sequence rule as the benchmark. Only the external benchmark removes matches.
+
 ## Ranking and controls
 
 The common pool has **2,914 distinct peptide sequences and 3,136 distinct peptide plus flank combinations**. Each combination contains the available source sequence up to 15 residues on either side, without artificial padding. Overlapping windows reuse identical combinations. There are 222 sequences with two contexts. The rank denominator is therefore 3,136. We rank across the entire eligible pool on each of [six HLA-I alleles](../../data/hla/class-I.tsv). Shorter-context predictors reuse their scores for identical inputs and receive tied ranks when expanded onto this pool.
@@ -29,7 +33,7 @@ The common pool has **2,914 distinct peptide sequences and 3,136 distinct peptid
 
 [The scoring code](rerank.py) also computes a matched binding-affinity (BA) control on exactly the same pool, using the affinity returned by the fresh MHCflurry call. It sums the [YASH affinity contribution](../design-3/methods.md#4-hla-i-prediction-and-25-aa-selection) across alleles and then across targets. The control selects its own best window without a gate. A separate column flags whether that paired control window has any affinity at or below 500 nM. This isolates the effect of changing admission from the effect of changing scores. BA never determines a presentation winner.
 
-The optional flag `below_ps_reference` compares a window's maximum raw MHCflurry presentation score with 0.24936537777925172. In the pooled overlap-filtered [external benchmark](benchmark/README.md), this retained the same count as minimum affinity ≤500 nM, 155,782 of 2,214,517 candidates. The two rules recovered 2,440 and 2,330 of 3,849 observed ligands, respectively. Run `python3 designs/presentation-rank-support/benchmark/matched_cutoff.py PATH_TO_MATRICES` after the benchmark packing step. Equal counts do not establish biological equivalence. This flag has no effect on selection.
+The ensemble has no validated equivalent of the 500 nM admission cutoff. The optional flag `below_ps_reference` compares a window's maximum raw MHCflurry presentation score with 0.24936537777925172. In the pooled overlap-filtered [external benchmark](benchmark/README.md), this retained the same count as minimum affinity ≤500 nM, 155,782 of 2,214,517 candidates. The two rules recovered 2,440 and 2,330 of 3,849 observed ligands, respectively. Run `python3 designs/presentation-rank-support/benchmark/matched_cutoff.py PATH_TO_MATRICES` after the benchmark packing step. Equal counts do not establish biological equivalence. This flag has no effect on selection.
 
 ## Reproduce the inputs and fresh MHCflurry inference
 

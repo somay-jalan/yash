@@ -1,24 +1,104 @@
-# Three-model presentation ranks for Design #4 region selection
+# Can we improve on PR #1 when peptides have no known training match?
 
-What changes if presentation replaces binding affinity before the winning windows are chosen? Average the ranks of MHCflurry presentation, NetMHCpan 4.2 EL and flanked MUNIS for each allele. Use the lowest of the six mean ranks. Subtract that rank from 3,136, sum across eligible targets in each 25-residue window, then apply the recorded expression weighting to the winning window where available. Retain every eligible event without a score cutoff.
+[PR #1](https://github.com/somay-jalan/yash/pull/1) used MHCflurry presentation to rank candidate peptides. It had the highest mean average precision and precision at 5, 10, 20 and 50 among individual models in both versions of the MULTIALLELIC-RECENT benchmark. My next question is whether combining predictors helps when we remove peptides that appear in the available training data.
 
-## Results
+## Why the filtered comparison matters for YASH
 
-From 3,317 reconstructed windows, 3,301 pass the evidence and hydropathy checks. The [24 selected regions](tables/regions.tsv) include all 22 published events. Of those, 21 retain the same sequence and one changes window. Two additional paired variants enter the list.
+**Only 514 of 2,914 distinct YASH candidate peptides (17.64%) matched at least one released training sequence.** That leaves 2,400 (82.36%) with no known match. This makes the filtered benchmark particularly relevant to the peptides we need to score. It cannot tell us which peptides are actually presented in YASH.
 
-| Difference from Design #4 | Finding | Interpretation |
-|---|---|---|
-| SERPINA1 S22Y added | Best affinity 806.50 nM, maximum MHCflurry presentation 0.1111 | Its high expression proxy moves it to first among 13 weighted paired variants. The [signal-peptide annotation](../community-hxrdxkxvxd/references/serpina1-signal-receipt.json) places S22Y outside the mature chain. Presentation remains uncertain. |
-| CTDSP2 added | Best affinity 1,199.80 nM, maximum MHCflurry presentation 0.0379 | It ranks last among the 13 weighted paired variants. |
-| CDH1--NRG1 frameshift window moved | Zero-based start 511 → 543. The separate in-frame junction stays fixed. | The sum rises from 130,638.33 to 149,343.50 with 52 → 66 targets. Mean points per target fall from 2,512.28 to 2,262.78. |
+The two YASH peptide counts describe different stages of selection.
 
-**Why the two additions appear.** The [matched affinity control](tables/comparison.tsv) also retains both when its 500 nM admission gate is removed. Both fail that gate. The changed fusion window is the only sequence difference from the ungated affinity control. Summing nonnegative points favors windows with more eligible targets. The fusion result demonstrates this sensitivity.
+1. **Before selection, I scored 2,914 distinct peptides.** These short sequences of 8–11 amino acids occur across 3,301 eligible stretches of protein. Each stretch, called a window, is 25 amino acids long. A short peptide can occur in several overlapping windows, so I count each sequence once.
+2. **After selection, 920 of those peptides remained in the chosen stretches.** I kept one window for each of 24 eligible events. The other 1,994 peptides occurred only in windows that did not win. For example, KLF5 had 17 competing windows. The highest-scoring one contributed 38 of the 920 short peptides.
 
-This is an antigen-selection analysis. The [candidate reconstruction and scoring rules](../presentation-rank-support/README.md) explain what could be recovered from archived source spans and the limited splice and CTA audits. Earlier discovery remains a source of selection bias. The analysis does not establish immunogenicity or clinical benefit. No cassette, junction optimization or RNA encoding is proposed.
+The table counts distinct short peptides in each pool. Parentheses show how many have an exact match in any audited training source.
 
-## Inspect and reproduce
+| Source | Before window selection | After window selection |
+|---|---:|---:|
+| PRAME | 1,946 (512 matches) | 66 (9 matches) |
+| Paired DNA/RNA mutations | 556 (2 matches) | 556 (2 matches) |
+| Plasma mutations | 190 (0 matches) | 190 (0 matches) |
+| Fusions | 210 (0 matches) | 96 (0 matches) |
+| Splice | 12 (0 matches) | 12 (0 matches) |
+| **All sources** | 2,914 (514 matches) | 920 (11 matches) |
 
-Run from the repository root using Python 3.11 or 3.12. The first two commands use only the standard library and work offline. The third adds paired statistics with NumPy. The selection replay checks input and score hashes, reconstructs the candidates, selects winners, then compares all six outputs byte for byte.
+PRAME accounts for 512 of the 514 known matches. Choosing one of its 2,883 windows reduced the PRAME target count from 1,946 to 66. Across all 24 chosen windows, **11 of 920 peptides (1.20%)** have a known match.
+
+| Released training data | Before selection | In the 24 chosen windows |
+|---|---:|---:|
+| MHCflurry affinity and processing | 41 / 2,914 (1.41%) | 3 / 920 (0.33%) |
+| NetMHCpan 4.2 | 490 / 2,914 (16.82%) | 9 / 920 (0.98%) |
+| MUNIS EL | 38 / 2,914 (1.30%) | 3 / 920 (0.33%) |
+| **At least one model** | **514 / 2,914 (17.64%)** | **11 / 920 (1.20%)** |
+
+The [overlap audit](training_overlap.py) matches exact peptide sequences regardless of HLA, flanks or training label, including decoys. A sequence can match multiple models, so the last row counts each sequence once. A match does not establish that the same peptide–HLA pair was a positive training example. The separate MHCflurry presentation-combiner training table was unavailable. **I kept all YASH candidates in the scoring pool.** The overlap filter applies only to the external benchmark.
+
+## Approach
+
+I combined **MHCflurry presentation, NetMHCpan 4.2 EL and flanked MUNIS**. The three models report scores on different scales. Averaging ranks gives the models equal weight without having to calibrate their raw scores against each other.
+
+1. Rank peptides within each HLA allele for each model, highest score first. Ties share their average rank.
+2. Average the three ranks **on the same allele**. For example, ranks 2, 5 and 8 on one allele give a mean rank of 5.
+3. Take the best (lowest) allele mean for each peptide. This lets one allele support a peptide while requiring the three models to be compared on that allele.
+4. For YASH, keep PR #1's scoring and expression rules. Distinct source flanks turn 2,914 unique sequences into 3,136 peptide contexts. For each context I calculate `3,136 − best mean rank`, sum the points within each window and keep the highest sum per event. The [selection code](../presentation-rank-support/rerank.py#L112-L140) marks each winner with `chosen=True` in the [window table](tables/windows.tsv). Where expression is available, I multiply the winning sum by the square root of its expression proxy.
+
+The [candidate reconstruction](../presentation-rank-support/README.md) uses the same source spans, evidence checks and six HLA alleles as PR #1. The only change to the ranking rule is the average across models.
+
+## Results on 20 MULTIALLELIC-RECENT experiments
+
+Each experiment receives equal weight. Average precision (AP) measures how well the full ranking retrieves observed HLA-I ligands. Precision at K (P@K) measures the fraction of observed ligands in the first K positions.
+
+### Known training overlaps removed
+
+I removed exact training-sequence matches from every method's candidate pool, then recalculated ranks within each allele. The filtered benchmark contains 2,214,517 experiment–peptide pairs, including 3,849 observed ligands.
+
+| Method | AP | P@5 | P@10 | P@20 | P@50 |
+|---|---:|---:|---:|---:|---:|
+| PR #1 · MHCflurry presentation | 14.05% | 47.90% | 46.03% | 41.57% | 32.19% |
+| NetMHCpan 4.2 EL | 10.42% | 38.42% | 35.15% | 31.71% | 27.19% |
+| MUNIS | 12.86% | 39.83% | 37.82% | 35.35% | 29.00% |
+| PR #2 · Equal-weight rank average | **16.31%** | **52.70%** | **49.43%** | **43.65%** | **35.48%** |
+
+**The ensemble had the highest filtered mean on all five metrics.** The clearest evidence was for AP, which rose from 14.05% to 16.31% (+2.26 percentage points). It improved in 16 of 20 experiments. The paired 95% interval was +1.38 to +3.16 points and the Holm-adjusted p-value was 0.0041.
+
+At the primary cutoff, P@10 rose from 46.03% to 49.43% (+3.40 points). The ensemble won 10 experiments, tied four and lost six. The 95% interval ranged from −1.57 to +8.27 points, so the gain at 10 remains uncertain. None of the four precision gains cleared the 5% significance threshold after adjustment.
+
+### All candidates
+
+The unfiltered benchmark contains 2,678,188 experiment–peptide pairs, including 25,309 observed ligands.
+
+| Method | AP | P@5 | P@10 | P@20 | P@50 |
+|---|---:|---:|---:|---:|---:|
+| PR #1 · MHCflurry presentation | 34.91% | 79.50% | **79.58%** | **75.15%** | **70.50%** |
+| NetMHCpan 4.2 EL | 27.36% | 69.25% | 64.12% | 63.19% | 57.44% |
+| MUNIS | 32.79% | 73.00% | 72.60% | 68.39% | 63.86% |
+| PR #2 · Equal-weight rank average | **36.16%** | **80.17%** | 78.25% | 74.96% | 69.38% |
+
+With all candidates, the ensemble led on AP and P@5. PR #1 led on P@10, P@20 and P@50. Filtering removes many observed ligands and changes their prevalence, so the useful comparison is between methods within each table. The [full benchmark](../presentation-rank-support/benchmark/README.md) includes the affinity and random baselines, [per-experiment metrics](../presentation-rank-support/benchmark/per_experiment_metrics.csv) and [paired tests](../presentation-rank-support/benchmark/paired_statistics.csv).
+
+## What changed for YASH?
+
+**Both methods chose the same 24 windows.** Among the 13 paired DNA/RNA regions with expression weights, three changed rank. The table compares [PR #1](https://github.com/somay-jalan/yash/blob/96acac138f25a82d72d892604d355348b31237d4/designs/mhcflurry-presentation/tables/regions.tsv) with [PR #2](tables/regions.tsv) within that group, using unrounded scores for sorting.
+
+| Region | PR #1 rank | PR #2 rank | PR #1 weighted score | PR #2 weighted score |
+|---|---:|---:|---:|---:|
+| RXRA | 8 | 7 | 265,045 | 271,997 |
+| PPIC | 9 | 8 | 213,167 | 254,508 |
+| TGFBR2 | 7 | 9 | 269,593 | 245,292 |
+
+The other ten paired ranks were unchanged. In the descriptive ordering across all 16 weighted regions used in PR #1, the same three moved. RXRA went from 11th to 10th, PPIC from 12th to 11th and TGFBR2 from 10th to 12th. Expression proxies differ by source, so the table above compares only paired variants.
+
+PRAME, NBPF14 and the frameshift fusion have expression weights but no other weighted event in their respective source groups. Eight further regions lack comparable weights and remain unranked. The external benchmark tests peptide retrieval. It does not validate the window sums, expression weights or clinical benefit.
+
+## The cutoff question remains open
+
+**I still have no validated ensemble threshold corresponding to the 500 nM binding-affinity criterion.** An average rank depends on which candidates compete. A high rank alone cannot tell us whether any peptide in a region is likely enough to be presented.
+
+As in PR #1, every eligible event contributes a window. Both drafts retain all 22 Design #4 events, move the CDH1–NRG1 frameshift window from zero-based start 511 to 543 and add SERPINA1 and CTDSP2. The [affinity control](tables/comparison.tsv) also includes those two when its cutoff is removed. Their inclusion follows from dropping the cutoff. The fusion window illustrates a separate limitation of summing points. It contains 66 eligible targets instead of 52, so its total increases even as its average per target falls. A future analysis should choose a threshold on separate development data and test ligand recovery and false positives on independent experiments.
+
+## Reproduce the work
+
+From the repository root, use Python 3.11 or 3.12. The first two commands verify all six selection tables and the external metrics offline with the standard library. The third checks the paired statistics with NumPy.
 
 ```sh
 python3 -B designs/presentation-ensemble/run.py
@@ -26,15 +106,37 @@ python3 -B designs/presentation-rank-support/benchmark/replay.py
 python3 -B designs/presentation-rank-support/benchmark/replay.py --stats
 ```
 
-* [Regions](tables/regions.tsv) and [controls](tables/comparison.tsv) show membership, sequences, expression weights, ranks and the matched affinity comparison.
-* [Windows](tables/windows.tsv) lists every start, target IDs, exclusions and selection flags. [Evidence exclusions](tables/excluded.tsv) includes candidates with no usable window.
-* [Peptide contexts](tables/peptides.tsv) gives flanks, tied best alleles and points. [Peptide–HLA scores](tables/peptide-hla.tsv) gives all 18,816 comparisons. Join by query ID because some peptides occur with different source flanks.
+[Peptide contexts](tables/peptides.tsv) and [allele-level scores](tables/peptide-hla.tsv) show the inputs to the ranking. The [window table](tables/windows.tsv) connects those contexts to events through query IDs. See the [exclusion ledger](tables/excluded.tsv) for evidence decisions.
 
-## External evidence
+### Recompute YASH training overlap
 
-The ensemble had mean AP of 36.16% and P@10 of 78.25% on all candidates. MHCflurry presentation alone reached 34.91% and 79.58%. After known training-sequence matches were removed and ranks recomputed, the ensemble reached 16.31% and 49.43% versus 14.05% and 46.03%. The filtered AP gain was 2.26 percentage points (Holm-adjusted p = 0.00410). The P@10 difference was inconclusive (pointwise 95% interval −1.57 to +8.27 points, adjusted p = 1.00).
+Obtain the MHCflurry, NetMHCpan and MUNIS training files listed in the [benchmark instructions](../presentation-rank-support/benchmark/README.md#rebuild-the-cohorts-from-public-data). Check their [SHA-256 digests](../presentation-rank-support/benchmark/sources.sha256) and unpack both archives. With the extracted directories and MUNIS CSV under `work/validation`, run the following local scan.
 
-The [20-experiment MULTIALLELIC-RECENT benchmark](../presentation-rank-support/benchmark/README.md) includes AP, precision at 5, 10, 20 and 50, random expectations, overlap definitions and rerun instructions. Its unit of evaluation is the peptide. It cannot validate the window sums, expression multiplier or admission policy. The separate MHCflurry presentation-combiner training data could not be fully audited.
+```sh
+W=work/validation
+python3 -B designs/presentation-ensemble/training_overlap.py "$W/models" "$W/NetMHCpan_train" "$W/el_train.csv"
+```
+
+The script joins `query_ids` in eligible windows to the sequences in `peptides.tsv` and counts each distinct short sequence once. It repeats the count using only rows where `chosen=True`. Both counts include eligible targets only. They exclude linkers, junctions between regions and other peptides from a hypothetical assembled sequence.
+
+### Reproduce the PR #1 comparison
+
+The same MHCflurry predictions and inputs are included here. To regenerate PR #1's single-model tables locally, use a new output directory and compare the result with [the baseline at 96acac1](https://github.com/somay-jalan/yash/blob/96acac138f25a82d72d892604d355348b31237d4/designs/mhcflurry-presentation/tables/regions.tsv).
+
+```sh
+python3 -B - <<'PY'
+from pathlib import Path
+import sys
+sys.path.insert(0, "designs/presentation-rank-support")
+from rerank import compute
+out = Path("work/pr1-replay")
+out.mkdir(parents=True, exist_ok=False)
+for name, data in compute(Path("designs/presentation-ensemble"), ensemble=False).items():
+    (out / name).write_bytes(data)
+PY
+```
+
+Join the two region tables by `event` and compare `window`, `sequence` and `within_source_rank`. For the descriptive cross-source ordering, sort the nonempty `weighted_points` values in descending numeric order separately for each method.
 
 ## Fresh inference
 
@@ -83,3 +185,7 @@ Use a new output directory for a fresh run. Compare its regions and windows to t
 python3 -B designs/presentation-ensemble/run.py --fresh work/selection-run --output work/presentation-ensemble-fresh
 diff -u designs/presentation-ensemble/tables/regions.tsv work/presentation-ensemble-fresh/regions.tsv
 ```
+
+## Shared-code or evidence changes
+
+The analysis uses the same eligibility and expression rules as PR #1. The earlier transcript discovery and limited RNA audits restrict which candidates could be reconstructed. The overlap audit reads local files and has no effect on selection. Existing designs and shared evidence are unchanged. The analysis ends at region selection.

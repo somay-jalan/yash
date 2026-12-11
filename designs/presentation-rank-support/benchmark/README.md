@@ -1,6 +1,8 @@
-# External validation on MULTIALLELIC-RECENT
+# Does the ensemble improve on MHCflurry presentation after filtering?
 
-This benchmark asks how well a scoring rule retrieves experimentally observed class-I ligands from candidate pools. It uses 20 other experiments. The observations do not establish immune responses, tumour specificity or clinical benefit for YASH. The benchmark tests **peptide ordering**. It does not test the proposed reverse-rank sums over regions or their expression multipliers.
+The [ensemble analysis](../../presentation-ensemble/README.md) compares its rank average with [PR #1](https://github.com/somay-jalan/yash/pull/1) on 20 MULTIALLELIC-RECENT experiments. The ensemble leads on all five filtered means. The evidence is strongest for AP. The primary P@10 comparison remains inconclusive. The 2,214,517 filtered experiment–peptide pairs here are separate from the 2,914 distinct candidate peptides scored for YASH.
+
+The observations do not establish immune responses, tumour specificity or clinical benefit for YASH. The benchmark tests **peptide ordering**. It does not test the proposed reverse-rank sums over regions or their expression multipliers.
 
 ## Recompute the reported metrics offline
 
