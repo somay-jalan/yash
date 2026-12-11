@@ -93,7 +93,7 @@ These [regions](tables/regions.tsv) remain in the analysis. Their final scores a
 
 All 22 published events remain, and 21 retain the same sequence. The CDH1–NRG1 frameshift window moves from zero-based start 511 to 543. Its sum rises from 133,930 to 156,115 as the target count increases from 52 to 66, even though mean points per target fall from 2,576 to 2,365. Summing points can favor windows with more eligible peptides. The in-frame fusion stays fixed.
 
-## Issues to be sort
+## Issues to sort
 
 # What cutoff should replace 500 nM?
 
