@@ -13,7 +13,7 @@ The unfiltered set contains **2,678,188 experiment–peptide pairs**, including 
 | Method | AP | P@5 | P@10 | P@20 | P@50 |
 |---|---:|---:|---:|---:|---:|
 | Random selection | 0.97% | 0.95% | 0.95% | 0.95% | 0.95% |
-| MHCflurry BA · YASH aggregation | 19.50% | 51.00% | 51.50% | 45.50% | 41.30% |
+| MHCflurry BA (sum of transformed affinities across alleles) | 19.50% | 51.00% | 51.50% | 45.50% | 41.30% |
 | NetMHCpan 4.2 EL | 27.36% | 69.25% | 64.12% | 63.19% | 57.44% |
 | MUNIS | 32.79% | 73.00% | 72.60% | 68.39% | 63.86% |
 | **MHCflurry presentation** | **34.91%** | **79.50%** | **79.58%** | **75.15%** | **70.50%** |
@@ -25,12 +25,12 @@ I removed a peptide from every method's pool if its exact sequence appeared in a
 | Method | AP | P@5 | P@10 | P@20 | P@50 |
 |---|---:|---:|---:|---:|---:|
 | Random selection | 0.22% | 0.18% | 0.18% | 0.18% | 0.18% |
-| MHCflurry BA · YASH aggregation | 4.14% | 15.00% | 13.00% | 12.50% | 11.10% |
+| MHCflurry BA (sum of transformed affinities across alleles) | 4.14% | 15.00% | 13.00% | 12.50% | 11.10% |
 | NetMHCpan 4.2 EL | 10.42% | 38.42% | 35.15% | 31.71% | 27.19% |
 | MUNIS | 12.86% | 39.83% | 37.82% | 35.35% | 29.00% |
 | **MHCflurry presentation** | **14.05%** | **47.90%** | **46.03%** | **41.57%** | **32.19%** |
 
-**I chose MHCflurry presentation because it had the highest mean AP and precision at every reported cutoff among the individual predictors in both tables.** At the primary cutoff of 10, it improved on the YASH-style BA score by **28.08 percentage points** before filtering and **33.03 points** after filtering. It beat BA in 17 of 20 filtered experiments, tied in two and lost in one (Holm-adjusted p = 0.00122). On that same filtered comparison, P@10 was 46.03% for MHCflurry presentation, 37.82% for MUNIS and 35.15% for NetMHCpan EL.
+**I chose MHCflurry presentation because it had the highest mean AP and precision at every reported cutoff among the individual predictors in both tables.** At the primary cutoff of 10, it improved on the binding-affinity baseline by **28.08 percentage points** before filtering and **33.03 points** after filtering. It beat BA in 17 of 20 filtered experiments, tied in two and lost in one (Holm-adjusted p = 0.00122). On that same filtered comparison, P@10 was 46.03% for MHCflurry presentation, 37.82% for MUNIS and 35.15% for NetMHCpan EL.
 
 The [benchmark methods and results](../presentation-rank-support/benchmark/README.md) compare complete ranking rules. BA sums transformed affinities across alleles, while the presentation predictors use the best allele rank. Both the predictor and the way alleles are combined change. The benchmark supports the peptide-ranking choice. It does not test how to score whole regions, weight expression or predict a T-cell response.
 
