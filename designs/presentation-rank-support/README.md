@@ -1,56 +1,51 @@
-# Design 4 target set and scoring rules
+# Selecting regions from the published source contexts
 
-This directory holds the inputs, comparison rule and [external benchmark](benchmark/README.md) used by a local scoring proposal. The analysis is conditional on the 22 regions already admitted to [Design 4](../design-4/README.md). It asks how the relative ordering changes if presentation ranks replace binding contributions at the scoring step. It cannot discover targets outside those regions.
+The question is whether changing the peptide score changes **which 25-residue windows are selected**. [Design #4](../design-4/README.md) is the comparator. The implementation starts with source contexts and the available evidence audits at [d3ccd53](https://github.com/popvax/yash/tree/d3ccd53176a3ccce14ab2a63382c3f766a794800). It reads the final 22-row list for comparison only after choosing windows. This is a bounded reconstruction of the selection step. Earlier discovery and the choice of which transcripts received detailed review can still reflect historical binding predictions.
 
-## Which peptides enter the comparison?
+## Candidate reconstruction
 
-[inputs.py](inputs.py) follows the [per-antigen loop in the reference implementation](../design-4/pipeline/assemble.py#L753-L795) at upstream revision [d3ccd53](https://github.com/popvax/yash/tree/d3ccd53176a3ccce14ab2a63382c3f766a794800). It reads the [selected rows](../design-4/selection/selected.tsv), the [component positions](../design-4/construct/protein/components.tsv), the [assembled protein](../design-4/construct/protein/cassette.fasta) and the [six alleles](../../data/hla/class-I.tsv). It does not import a prediction table from the authors.
+[The input builder](candidates.py) enumerates 3,317 windows. The evidence and hydropathy checks leave 3,301 for scoring.
 
-For each 25-residue region take the unique 8–11-mers overlapping its annotated target interval. A zero-width boundary requires residues on both sides. If either bound is absent, use the entire region as in the reference code. The table counts distinct targets.
+| Source | Enumerated | Scored | Retained events | Scope |
+|---|---:|---:|---:|---|
+| Paired DNA/RNA | 262 | 246 | 15 | 17 primary contexts. FES is too short. Seven KCTD19 windows lack coding-strand support and nine SERPINA1 windows fail hydropathy. |
+| Plasma | 125 | 125 | 5 | Reference-derived Guardant variants of uncertain significance. AR has borderline normal coverage. |
+| Splice | 1 | 1 | 1 | NBPF14 passes the detailed read audit. Use its 12 primary, screened targets. |
+| Cancer-testis antigen | 2,883 | 2,883 | 1 | Nine PRAME contexts within the recorded tissue and transcript review. |
+| Fusion | 46 | 46 | 2 | 45 alternative starts in the frameshift tail plus the recorded fixed in-frame driver junction. |
 
-| Source | Regions | Peptides | Peptide–HLA pairs |
-|---|---:|---:|---:|
-| Mutation | 18 | 670 | 4,020 |
-| Splice | 1 | 12 | 72 |
-| CTA/self | 1 | 66 | 396 |
-| Fusion | 2 | 126 | 756 |
-| **Total** | **22** | **874** | **5,244** |
+The [splice and CTA audits](../design-3-read-audit/outputs/) cover five candidates each. Four from each group fail the corresponding review. Only the already audited splice window and the reviewed CTA gene enter this analysis. The archived RNA windows permit reconstruction of contiguous source spans. We use their sequences, coordinates, identifiers and expression, ignoring their binding scores. This restores ten PRAME and seven frameshift starts missing from that export. We cannot recover transcripts outside those spans. No reads were realigned.
 
-The authors' full-chain verification file contains 2,402 distinct peptides, including boundary peptides and other internal peptides. We use only the 874 entering per-antigen QC. Every pair occurs in that file, checked by identifiers alone. The published target rule applies before our ranking. There is no further affinity cutoff for the 874. No alternative Design 3 windows enter this analysis.
+Each candidate contributes 8–11-mers overlapping the source target. Junctions of zero width require residues on both sides. We preserve the relevant recorded reference and patient-normal exclusions. For the reconstructed spans we also scan fusion targets against Ensembl release 103 and the archived patient-normal contexts. For the intentional self antigen PRAME we allow a PRAME match and reject matches to other genes in the additional reference scan. This conservative choice need not reproduce a broader historical CTA exemption. The repository's [hydropathy screen](../../src/yash_vaccine/hydrophobicity.py) excludes any window with a 19-residue mean above 1.6. The separate evidence ledger includes failures that never yielded a window.
 
-## How scores are combined
+## Ranking and controls
 
-Every model supplies one raw score for every target on each allele. Within each allele, sort the same 874 peptides by descending raw score and give tied scores their average rank. Average the model ranks **for the same allele** when using multiple models. Keep the lowest allele rank for each peptide and report every tied best allele. For a single model, this reduces to its own best allele rank.
+The common pool has **2,914 distinct peptide sequences and 3,136 distinct peptide plus flank combinations**. Each combination contains the available source sequence up to 15 residues on either side, without artificial padding. Overlapping windows reuse identical combinations. There are 222 sequences with two contexts. The rank denominator is therefore 3,136. We rank across the entire eligible pool on each of [six HLA-I alleles](../../data/hla/class-I.tsv). Shorter-context predictors reuse their scores for identical inputs and receive tied ranks when expanded onto this pool.
 
-```text
-peptide points = 874 − minimum over alleles of mean within-allele rank
-region points  = sum of peptide points for the region
-weighted value = region points × sqrt(recorded expression proxy)
-```
+1. Sort each model's scores from high to low separately for each allele. Ranks start at one. Ties receive their mean rank.
+2. Average the model ranks for the **same allele**, then take the smallest of the six values. With one model this is its own best rank. Subtract that rank from 3,136. There is no second ranking step.
+3. Sum those points over eligible targets in each window. Retain the highest sum for each event without an affinity or presentation cutoff and without a fixed event quota. For mutation ties prefer the most centered target, then context and numeric start. Other ties use the window identifier.
+4. Multiply the chosen sum by the square root of the recorded expression proxy where available. The value is constant within an event. For paired variants it is the supplied gene measurement times the RNA alternate fraction. Keep missing values blank for TJP2, H2BC12, the five plasma events and the in-frame junction. Report ranks only inside sources with multiple weighted events. Thirteen paired variants are comparable.
 
-The winning allele comes after averaging. Rank 1 gives 873 points and rank 874 gives zero. There is no reciprocal transformation or second ranking of peptide minima. The calculated ranks are relative to this specific panel. They are different from model-supplied percentiles. More targets can increase a region's sum even if many scores are mediocre. The number of targets is provided for every region.
+[The scoring code](rerank.py) also computes a matched binding-affinity (BA) control on exactly the same pool, using the affinity returned by the fresh MHCflurry call. It sums the [YASH affinity contribution](../design-3/methods.md#4-hla-i-prediction-and-25-aa-selection) across alleles and then across targets. The control selects its own best window without a gate. A separate column flags whether that paired control window has any affinity at or below 500 nM. This isolates the effect of changing admission from the effect of changing scores. BA never determines a presentation winner.
 
-MHCflurry internally combines predicted binding and antigen processing to estimate presentation. The [single prediction call](infer_flurry.py) returns both presentation and affinity in nM. Only the presentation column enters the proposed ranks. Affinity has no separate vote and never filters the fixed inputs.
-
-For comparison, the binding baseline uses the affinity returned by that same call. Of 874 peptides, 671 contribute zero to this baseline after rounding weak contributions down to zero. All 874 still enter every presentation rank calculation. For an affinity a in nM, it computes `(1 + exp(−350/150)) / (1 + exp((a−350)/150))`, with zero for a ≥ 5,000 nM or contributions below 0.00001. It sums all six contributions per peptide, then sums across region targets. This applies the [historical binding formula](../design-3/methods.md#4-hla-i-prediction-and-25-aa-selection) to the fixed Design 4 QC set. The resulting affinity order is a comparison calculated here. The two scales are not directly comparable.
-
-The same expression multiplier applies to both sums. For paired mutations, the [recorded proxy](../design-2/methods.md#binding-predictions-and-window-scores) is supplied gene value times RNA alternate fraction. For the other sources we use the recorded left-hand proxy when present. Eight rows remain unweighted, including five plasma nominations, H2BC12, TJP2 and the in-frame fusion. The five plasma nominations lack the required tumour RNA fraction. A plasma DNA fraction cannot replace it. H2BC12 and TJP2 have RNA support but no assigned gene expression proxy here. A blank weight does not mean no expression. To avoid ranking unlike evidence types together, ranks are reported within a source when it has at least two weighted rows. Only 11 mutation regions meet this condition. All 22 regions receive raw sums and 14 receive weighted values.
-
-The reference [selection code](../design-4/selection.py) carries forward 21 Design 3 regions and adds TJP2 from the earlier paired analysis. Its evidence decisions remain unchanged. This analysis changes neither assembly nor expression values. It is a computational sensitivity analysis, with no new patient assays or evidence of clinical benefit.
+The optional flag `below_ps_reference` compares a window's maximum raw MHCflurry presentation score with 0.24936537777925172. In the pooled overlap-filtered [external benchmark](benchmark/README.md), this retained the same count as minimum affinity ≤500 nM, 155,782 of 2,214,517 candidates. The two rules recovered 2,440 and 2,330 of 3,849 observed ligands, respectively. Run `python3 designs/presentation-rank-support/benchmark/matched_cutoff.py PATH_TO_MATRICES` after the benchmark packing step. Equal counts do not establish biological equivalence. This flag has no effect on selection.
 
 ## Reproduce the inputs and fresh MHCflurry inference
 
-The default runs in each proposal verify the [pinned input hashes](checksums.sha256) and regenerate all tables locally with Python 3.11 or 3.12. The compressed [fresh scores](flurry.csv.gz) include the original keys, presentation and affinity. For new inference from the repository root, use a new work directory and the [MHCflurry 2.3.0 presentation bundle](https://github.com/openvax/mhcflurry/releases/download/2.3.0/models_class1_presentation.20260928.tar.bz2). The model archive SHA-256 is recorded in [sources.sha256](benchmark/sources.sha256).
+From the repository root use Python 3.12 and a new workspace. For offline replay use the method's run.py instead. The [input manifest](checksums.sha256) records the repository evidence and [fresh predictions](flurry.csv.gz). To independently regenerate [the extra self hits](self-hits.json), download the [Ensembl FASTA](https://ftp.ensembl.org/pub/release-103/fasta/homo_sapiens/pep/Homo_sapiens.GRCh38.pep.all.fa.gz) and supply `--reference PATH_TO_FASTA_GZ` to candidates.py. The script checks SHA-256 `f8df3d7cfc85718e9161579bd9168a3598547ee50022b5e1c272ed66293f0505`. Compare the generated file with `cmp "$W/self-hits.json" "$S/self-hits.json"`.
 
 ```sh
 S=designs/presentation-rank-support
-W=work/design4-rescore
-mkdir -p "$W"
-python3 "$S/inputs.py" "$W"
-python3 -m venv "$W/flurry-venv"
-"$W/flurry-venv/bin/python" -m pip install mhcflurry==2.5.38
-# Set MODELS to the extracted directory containing affinity_predictor and weights.csv.
-OMP_NUM_THREADS=3 OPENBLAS_NUM_THREADS=1 "$W/flurry-venv/bin/python" "$S/infer_flurry.py" "$MODELS" "$W/flurry-input.csv" "$W/flurry.csv"
+W=work/selection-run
+python3 -B "$S/candidates.py" . "$W"
+python3 -m venv "$W/flurry-env"
+"$W/flurry-env/bin/python" -m pip install mhcflurry==2.5.38
+archive=models_class1_presentation.20260928.tar.bz2
+curl -fL "https://github.com/openvax/mhcflurry/releases/download/2.3.0/$archive" -o "$W/$archive"
+grep -F "  $archive" "$S/benchmark/sources.sha256" | (cd "$W" && sha256sum -c -)
+tar -xjf "$W/$archive" -C "$W"
+OMP_NUM_THREADS=3 OPENBLAS_NUM_THREADS=1 "$W/flurry-env/bin/python" "$S/infer_flurry.py" "$W/models" "$W/flurry-input.csv" "$W/flurry.csv"
 ```
 
-MHCflurry receives 15 residues on either side from the actual Design 4 protein. The script uses the updated 2.5.38 software with the 2.3.0 weights. The authors reported software 2.3.14. This analysis holds the input identities fixed, while regenerating predictions. The input builder also emits the five-residue contexts for MUNIS and two peptide-only text batches for NetMHCpan. It makes no network requests. A new inference run can differ by small floating-point amounts. Use a new output directory to inspect the effect on ranks.
+MHCflurry 2.5.38 with the 2.3.0 presentation bundle scores each allele separately, yielding 18,816 rows. Continue with the method README. The benchmark has its own data, overlap masks and [reproduction steps](benchmark/README.md). No benchmark predictions enter the case ranking.
