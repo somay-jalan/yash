@@ -2,11 +2,11 @@
 
 [PR #1](https://github.com/somay-jalan/yash/pull/1) used MHCflurry presentation to rank candidate peptides. It had the highest mean average precision and precision at 5, 10, 20 and 50 among individual models in both versions of the MULTIALLELIC-RECENT benchmark. My next question is whether combining predictors helps when we remove peptides that appear in the available training data.
 
-## Why the filtered comparison matters for YASH
+## Why the filtered comparison matters
 
-**17.64% of YASH candidate peptides (514 of 2,914) had an exact sequence match in the available training data for at least one model.** The other 82.36% had no known match. That makes performance on the filtered benchmark especially relevant.
+**17.64% of the candidate peptides for Yash (514 of 2,914) had an exact sequence match in the available training data for at least one model.** The other 82.36% had no known match. That makes performance on the filtered benchmark especially relevant.
 
-The [audit](training_overlap.py) includes all training labels and matches sequences regardless of allele. Some training data, including the separate MHCflurry presentation-combiner table, were unavailable. I applied the filter only to the external benchmark and kept the YASH candidate pool unchanged.
+The [audit](training_overlap.py) includes all training labels and matches sequences regardless of allele. Some training data, including the separate MHCflurry presentation-combiner table, were unavailable. I applied the filter only to the external benchmark and kept all candidate peptides in the region analysis.
 
 ## Approach
 
@@ -15,7 +15,7 @@ I combined **MHCflurry presentation, NetMHCpan 4.2 EL and flanked MUNIS**. All t
 1. Rank peptides within each HLA allele for each model, highest score first. Ties share their average rank.
 2. Average the three ranks **on the same allele**. For example, ranks 2, 5 and 8 on one allele give a mean rank of 5.
 3. Take the best (lowest) allele mean for each peptide. This lets one allele support a peptide while requiring the three models to be compared on that allele.
-4. For YASH, apply PR #1's region scoring and expression weighting to the new ranks. Each context contributes `3,136 − best mean rank` points. Multiply the winning region's sum by the square root of its expression proxy wherever available.
+4. Apply PR #1's region scoring and expression weighting to the new ranks. Each context contributes `3,136 − best mean rank` points. Multiply the winning region's sum by the square root of its expression proxy wherever available.
 
 The [candidate reconstruction](../presentation-rank-support/README.md) uses the same source spans, evidence checks and six HLA alleles as PR #1. The only change to the ranking rule is the average across models.
 
@@ -51,7 +51,7 @@ The unfiltered benchmark contains 2,678,188 experiment–peptide pairs, includin
 
 With all candidates, the ensemble led on AP and P@5. PR #1 led on P@10, P@20 and P@50. Filtering removes many observed ligands and changes their prevalence, so the useful comparison is between methods within each table. The [full benchmark](../presentation-rank-support/benchmark/README.md) includes the affinity and random baselines, [per-experiment metrics](../presentation-rank-support/benchmark/per_experiment_metrics.csv) and [paired tests](../presentation-rank-support/benchmark/paired_statistics.csv).
 
-## What changed for YASH?
+## How did the region rankings change?
 
 **Both methods selected the same 24 regions.** Among the 13 paired DNA/RNA regions with expression weights, three changed rank. The table compares [PR #1](https://github.com/somay-jalan/yash/blob/96acac138f25a82d72d892604d355348b31237d4/designs/mhcflurry-presentation/tables/regions.tsv) with [PR #2](tables/regions.tsv) within that group, using unrounded scores for sorting.
 
@@ -83,7 +83,7 @@ python3 -B designs/presentation-rank-support/benchmark/replay.py --stats
 
 [Peptide contexts](tables/peptides.tsv) and [allele-level scores](tables/peptide-hla.tsv) show the inputs to the ranking. The [candidate table](tables/windows.tsv) and [exclusion ledger](tables/excluded.tsv) record the selection decisions.
 
-### Recompute YASH training overlap
+### Recompute training overlap for the candidate peptides
 
 Obtain the MHCflurry, NetMHCpan and MUNIS training files listed in the [benchmark instructions](../presentation-rank-support/benchmark/README.md#rebuild-the-cohorts-from-public-data). Check their [SHA-256 digests](../presentation-rank-support/benchmark/sources.sha256) and unpack both archives. With the extracted directories and MUNIS CSV under `work/validation`, run the following local scan.
 

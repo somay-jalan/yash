@@ -2,7 +2,7 @@
 
 The [ensemble analysis](../../presentation-ensemble/README.md) compares its rank average with [PR #1](https://github.com/somay-jalan/yash/pull/1) on 20 MULTIALLELIC-RECENT experiments. The ensemble leads on all five filtered means. The evidence is strongest for AP. The primary P@10 comparison remains inconclusive.
 
-The observations do not establish immune responses, tumour specificity or clinical benefit for YASH. The benchmark tests **peptide ordering**. It does not test the proposed reverse-rank sums over regions or their expression multipliers.
+The observations do not establish immune responses, tumour specificity or clinical benefit for Yash. The benchmark tests **peptide ordering**. It does not test the proposed reverse-rank sums over regions or their expression multipliers.
 
 ## Recompute the reported metrics offline
 
@@ -80,7 +80,7 @@ For an independent full rerun, generate new model scores per prepared file. Igno
 
 1. Use [MHCflurry](https://github.com/openvax/mhcflurry) 2.5.38 with the 2.3.0 presentation release. Request each allele separately with the supplied `n_flank` and `c_flank`. Retain the presentation score and predicted affinity in nM.
 2. Use [NetMHCpan 4.2](https://services.healthtech.dtu.dk/services/NetMHCpan-4.2/) in peptide-only EL mode under the provider's terms. Retain raw EL scores. The original benchmark used DTU and IEDB. An identical 500-peptide, six-allele pilot matched all 3,000 raw scores but only six percentiles. Do not combine service percentiles.
-3. Use [MUNIS at bff4e92](https://github.com/jwohlwend/munis/tree/bff4e92f665631f088617a8e34c143ed1378489e) with all five flanked checkpoints. Use the prepared `left` and `right` columns (nearest five residues on each side, stripping X padding). Average the five sigmoid outputs. Retain exact allele and experiment keys. The original run reused verified MUNIS predictions on these same benchmark rows. No external benchmark prediction enters the YASH case scoring.
+3. Use [MUNIS at bff4e92](https://github.com/jwohlwend/munis/tree/bff4e92f665631f088617a8e34c143ed1378489e) with all five flanked checkpoints. Use the prepared `left` and `right` columns (nearest five residues on each side, stripping X padding). Average the five sigmoid outputs. Retain exact allele and experiment keys. The original run reused verified MUNIS predictions on these same benchmark rows. The region scores use only predictions generated for this candidate pool.
 
 Write one gzip CSV per experiment, named `00.csv.gz` through `19.csv.gz` in prepared-file order. Each row must have `peptide,allele,ps,net,munis,affinity_nm`. Use one row per peptide and distinct allele. Preserve full precision. The packer aligns by key and rejects missing or duplicated pairs.
 
@@ -90,4 +90,4 @@ python3 "$B/from_scores.py" "$W/matrices" "$W/rebuilt.json.gz"
 python3 "$B/replay.py" --blocks "$W/rebuilt.json.gz" --stats
 ```
 
-The comparator transforms each affinity with the [YASH formula](../../design-3/methods.md#4-hla-i-prediction-and-25-aa-selection) and sums over distinct alleles. This is only the peptide-level affinity aggregation. For each presentation model rank raw scores in descending order per allele, averaging ties. Take the lowest rank per peptide for individual methods. For the ensemble, first average ranks **on the same allele**, then take the lowest mean. Filtering happens before ranking. Small inference differences across devices and service versions can change near-ties. The last command checks agreement with the recorded experiment results and reports mismatches.
+The comparator transforms each affinity with the [binding-affinity formula from Design #3](../../design-3/methods.md#4-hla-i-prediction-and-25-aa-selection) and sums over distinct alleles. This is only the peptide-level affinity aggregation. For each presentation model rank raw scores in descending order per allele, averaging ties. Take the lowest rank per peptide for individual methods. For the ensemble, first average ranks **on the same allele**, then take the lowest mean. Filtering happens before ranking. Small inference differences across devices and service versions can change near-ties. The last command checks agreement with the recorded experiment results and reports mismatches.

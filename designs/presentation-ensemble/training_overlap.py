@@ -1,4 +1,4 @@
-"""Compare unique YASH targets to the released training sequences used in the benchmark."""
+"""Compare distinct candidate peptides with the released training sequences used in the benchmark."""
 import argparse
 import bz2
 import csv
@@ -20,7 +20,7 @@ def audit(models, net_train, munis_el_train):
     with (TABLES / "peptides.tsv").open() as f:
         candidates = {row["peptide"] for row in csv.DictReader(f, delimiter="\t")}
     if len(candidates) != 2914:
-        raise ValueError("Unexpected YASH candidate pool")
+        raise ValueError("Unexpected number of distinct candidate peptides")
     matches = {"MHCflurry": set(), "NetMHCpan": set(), "MUNIS": set()}
     for component in ("affinity_predictor", "processing_predictor_with_flanks",
                       "processing_predictor_no_flank"):
