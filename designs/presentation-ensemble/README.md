@@ -53,7 +53,7 @@ With all candidates, the ensemble led on AP and P@5. PR #1 led on P@10, P@20 and
 
 ## How did the region rankings change?
 
-Among the 13 paired DNA/RNA regions with expression weights, three changed rank. The table compares [PR #1](https://github.com/somay-jalan/yash/blob/96acac138f25a82d72d892604d355348b31237d4/designs/mhcflurry-presentation/tables/regions.tsv) with [PR #2](tables/regions.tsv) within that group, using unrounded scores for sorting.
+Among the 13 paired DNA/RNA regions with expression weights, three changed rank. The table compares [PR #1](https://github.com/somay-jalan/yash/blob/080f68d93eecf51efbf6b9b5e4a5247436bd1b80/designs/mhcflurry-presentation/tables/regions.tsv) with [PR #2](tables/regions.tsv) within that group, using unrounded scores for sorting.
 
 | Region | PR #1 rank | PR #2 rank | PR #1 weighted score | PR #2 weighted score |
 |---|---:|---:|---:|---:|
@@ -94,7 +94,7 @@ python3 -B designs/presentation-ensemble/training_overlap.py "$W/models" "$W/Net
 
 ### Reproduce the PR #1 comparison
 
-The same MHCflurry predictions and inputs are included here. To regenerate PR #1's single-model tables locally, use a new output directory and compare the result with [the baseline at 96acac1](https://github.com/somay-jalan/yash/blob/96acac138f25a82d72d892604d355348b31237d4/designs/mhcflurry-presentation/tables/regions.tsv).
+The same MHCflurry predictions and inputs are included here. To regenerate PR #1's single-model tables locally, use a new output directory and compare the result with [the baseline at 080f68d](https://github.com/somay-jalan/yash/blob/080f68d93eecf51efbf6b9b5e4a5247436bd1b80/designs/mhcflurry-presentation/tables/regions.tsv).
 
 ```sh
 python3 -B - <<'PY'
