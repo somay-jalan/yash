@@ -124,6 +124,3 @@ python3 -B designs/mhcflurry-presentation/run.py --fresh work/selection-run --ou
 diff -u designs/mhcflurry-presentation/tables/regions.tsv work/mhcflurry-presentation-fresh/regions.tsv
 ```
 
-## Scope
-
-This draft changes only the analysis and its reproduction files. The existing designs, shared evidence and package code are unchanged. The analysis ends at region selection. It does not evaluate an assembled construct, safety or clinical benefit.
