@@ -32,9 +32,11 @@ I removed a peptide from every method's pool if its exact sequence appeared in a
 
 **I chose MHCflurry presentation because it had the highest mean AP and precision at every reported cutoff among the individual predictors in both tables.** At the primary cutoff of 10, it improved on the binding-affinity baseline by **28.08 percentage points** before filtering and **33.03 points** after filtering. It beat BA in 17 of 20 filtered experiments, tied in two and lost in one (Holm-adjusted p = 0.00122). On that same filtered comparison, P@10 was 46.03% for MHCflurry presentation, 37.82% for MUNIS and 35.15% for NetMHCpan EL.
 
-The [benchmark methods and results](../presentation-rank-support/benchmark/README.md) compare complete ranking rules. BA sums transformed affinities across alleles, while the presentation predictors use the best allele rank. Both the predictor and the way alleles are combined change. The benchmark supports the peptide-ranking choice. It does not test how to score whole regions, weight expression or predict a T-cell response.
+The [benchmark methods and results](../presentation-rank-support/benchmark/README.md) compare complete ranking rules. BA sums transformed affinities across alleles, while the presentation predictors use the best allele rank. Both the predictor and the way alleles are combined change. The benchmark supports the peptide-ranking choice.
 
 ## How I scored the Design #4 candidates
+
+This same approach was used for above benchmark as well
 
 I reconstructed 3,317 candidate windows from the published source sequences and audits. After the evidence and hydropathy checks, 3,301 windows remained. I chose the winning windows before comparing them with the 22 published regions. The [reconstruction notes](../presentation-rank-support/README.md) describe the limits of the available RNA spans and earlier splice and cancer-testis antigen reviews.
 
@@ -47,7 +49,7 @@ To isolate changes in ranking, I also let the [BA control](tables/comparison.tsv
 
 ## How the final ranking changed
 
-**Yes. Of the 16 regions with expression weights, 14 changed position.** SERPINA1 moved from 14th to 1st and PLEC from 13th to 6th. The two methods agreed on the last two positions, SYT12 and CTDSP2.
+**Of the 16 regions with expression weights, 14 changed position.** SERPINA1 moved from 14th to 1st and PLEC from 13th to 6th. The two methods agreed on the last two positions, SYT12 and CTDSP2.
 
 ### All 16 regions with expression weights
 
@@ -91,7 +93,9 @@ These [regions](tables/regions.tsv) remain in the analysis. Their final scores a
 
 All 22 published events remain, and 21 retain the same sequence. The CDH1–NRG1 frameshift window moves from zero-based start 511 to 543. Its sum rises from 133,930 to 156,115 as the target count increases from 52 to 66, even though mean points per target fall from 2,576 to 2,365. Summing points can favor windows with more eligible peptides. The in-frame fusion stays fixed.
 
-## What cutoff should replace 500 nM?
+## Issues to be sort
+
+# What cutoff should replace 500 nM?
 
 **I have not established a presentation cutoff equivalent to the 500 nM binding criterion.** Affinity has physical units. A presentation score combines several signals, and a rank also depends on the candidate pool. This draft therefore uses no score cutoff. Choosing and validating a threshold remains open.
 
