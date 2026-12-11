@@ -2,32 +2,10 @@
 import argparse
 import bz2
 import csv
-from collections import defaultdict
 from pathlib import Path
 
 
 TABLES = Path(__file__).resolve().parent / "tables"
-
-
-def pools():
-    with (TABLES / "peptides.tsv").open() as f:
-        queries = {r["query"]: r["peptide"] for r in csv.DictReader(f, delimiter="\t")}
-    candidates, selected = set(), set()
-    sources = defaultdict(lambda: (set(), set()))
-    with (TABLES / "windows.tsv").open() as f:
-        for row in csv.DictReader(f, delimiter="\t"):
-            if row["exclusion"]:
-                continue
-            targets = {queries[q] for q in row["query_ids"].split(",")}
-            source = row["gene"] if row["source"] == "CTA" else row["source"]
-            sources[source][0].update(targets)
-            candidates.update(targets)
-            if row["chosen"] == "True":
-                selected.update(targets)
-                sources[source][1].update(targets)
-    if candidates != set(queries.values()) or not selected <= candidates:
-        raise ValueError("Window and query tables disagree")
-    return candidates, selected, sources
 
 
 def csv_matches(path, column, candidates):
@@ -39,7 +17,10 @@ def csv_matches(path, column, candidates):
 
 
 def audit(models, net_train, munis_el_train):
-    candidates, selected, sources = pools()
+    with (TABLES / "peptides.tsv").open() as f:
+        candidates = {row["peptide"] for row in csv.DictReader(f, delimiter="\t")}
+    if len(candidates) != 2914:
+        raise ValueError("Unexpected YASH candidate pool")
     matches = {"MHCflurry": set(), "NetMHCpan": set(), "MUNIS": set()}
     for component in ("affinity_predictor", "processing_predictor_with_flanks",
                       "processing_predictor_no_flank"):
@@ -56,18 +37,8 @@ def audit(models, net_train, munis_el_train):
                             matches["NetMHCpan"].add(peptide)
     matches["MUNIS"] = csv_matches(munis_el_train, "pep", candidates)
     matches["Any model"] = set.union(*matches.values())
-    print("Training set\tCandidates\tSelected windows")
     for model, hits in matches.items():
-        counts = []
-        for pool in (candidates, selected):
-            n = len(pool & hits)
-            counts.append(f"{n}/{len(pool)} ({n/len(pool):.2%})")
-        print(model, *counts, sep="\t")
-    hits = matches["Any model"]
-    print("Source\tCandidate sequences (matches)\tSelected sequences (matches)")
-    for source, pools_by_stage in sorted(sources.items()):
-        print(source, *(f"{len(p)} ({len(p & hits)})" for p in pools_by_stage), sep="\t")
-    print("Without a known match", len(candidates - hits), len(selected - hits), sep="\t")
+        print(f"{model}: {len(hits)}/{len(candidates)} ({len(hits)/len(candidates):.2%})")
     return matches
 
 

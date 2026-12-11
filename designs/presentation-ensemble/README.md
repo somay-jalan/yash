@@ -4,34 +4,9 @@
 
 ## Why the filtered comparison matters for YASH
 
-**Only 514 of 2,914 distinct YASH candidate peptides (17.64%) matched at least one released training sequence.** That leaves 2,400 (82.36%) with no known match. This makes the filtered benchmark particularly relevant to the peptides we need to score. It cannot tell us which peptides are actually presented in YASH.
+**17.64% of YASH candidate peptides (514 of 2,914) had an exact sequence match in the available training data for at least one model.** The other 82.36% had no known match. That makes performance on the filtered benchmark especially relevant.
 
-The two YASH peptide counts describe different stages of selection.
-
-1. **Before selection, I scored 2,914 distinct peptides.** These short sequences of 8–11 amino acids occur across 3,301 eligible stretches of protein. Each stretch, called a window, is 25 amino acids long. A short peptide can occur in several overlapping windows, so I count each sequence once.
-2. **After selection, 920 of those peptides remained in the chosen stretches.** I kept one window for each of 24 eligible events. The other 1,994 peptides occurred only in windows that did not win. For example, KLF5 had 17 competing windows. The highest-scoring one contributed 38 of the 920 short peptides.
-
-The table counts distinct short peptides in each pool. Parentheses show how many have an exact match in any audited training source.
-
-| Source | Before window selection | After window selection |
-|---|---:|---:|
-| PRAME | 1,946 (512 matches) | 66 (9 matches) |
-| Paired DNA/RNA mutations | 556 (2 matches) | 556 (2 matches) |
-| Plasma mutations | 190 (0 matches) | 190 (0 matches) |
-| Fusions | 210 (0 matches) | 96 (0 matches) |
-| Splice | 12 (0 matches) | 12 (0 matches) |
-| **All sources** | 2,914 (514 matches) | 920 (11 matches) |
-
-PRAME accounts for 512 of the 514 known matches. Choosing one of its 2,883 windows reduced the PRAME target count from 1,946 to 66. Across all 24 chosen windows, **11 of 920 peptides (1.20%)** have a known match.
-
-| Released training data | Before selection | In the 24 chosen windows |
-|---|---:|---:|
-| MHCflurry affinity and processing | 41 / 2,914 (1.41%) | 3 / 920 (0.33%) |
-| NetMHCpan 4.2 | 490 / 2,914 (16.82%) | 9 / 920 (0.98%) |
-| MUNIS EL | 38 / 2,914 (1.30%) | 3 / 920 (0.33%) |
-| **At least one model** | **514 / 2,914 (17.64%)** | **11 / 920 (1.20%)** |
-
-The [overlap audit](training_overlap.py) matches exact peptide sequences regardless of HLA, flanks or training label, including decoys. A sequence can match multiple models, so the last row counts each sequence once. A match does not establish that the same peptide–HLA pair was a positive training example. The separate MHCflurry presentation-combiner training table was unavailable. **I kept all YASH candidates in the scoring pool.** The overlap filter applies only to the external benchmark.
+The [audit](training_overlap.py) includes all training labels and matches sequences regardless of allele. Some training data, including the separate MHCflurry presentation-combiner table, were unavailable. I applied the filter only to the external benchmark and kept the YASH candidate pool unchanged.
 
 ## Approach
 
@@ -40,7 +15,7 @@ I combined **MHCflurry presentation, NetMHCpan 4.2 EL and flanked MUNIS**. The t
 1. Rank peptides within each HLA allele for each model, highest score first. Ties share their average rank.
 2. Average the three ranks **on the same allele**. For example, ranks 2, 5 and 8 on one allele give a mean rank of 5.
 3. Take the best (lowest) allele mean for each peptide. This lets one allele support a peptide while requiring the three models to be compared on that allele.
-4. For YASH, keep PR #1's scoring and expression rules. Distinct source flanks turn 2,914 unique sequences into 3,136 peptide contexts. For each context I calculate `3,136 − best mean rank`, sum the points within each window and keep the highest sum per event. The [selection code](../presentation-rank-support/rerank.py#L112-L140) marks each winner with `chosen=True` in the [window table](tables/windows.tsv). Where expression is available, I multiply the winning sum by the square root of its expression proxy.
+4. For YASH, apply PR #1's region scoring and expression weighting to the new ranks. Each context contributes `3,136 − best mean rank` points. Multiply the winning region's sum by the square root of its expression proxy wherever available.
 
 The [candidate reconstruction](../presentation-rank-support/README.md) uses the same source spans, evidence checks and six HLA alleles as PR #1. The only change to the ranking rule is the average across models.
 
@@ -78,7 +53,7 @@ With all candidates, the ensemble led on AP and P@5. PR #1 led on P@10, P@20 and
 
 ## What changed for YASH?
 
-**Both methods chose the same 24 windows.** Among the 13 paired DNA/RNA regions with expression weights, three changed rank. The table compares [PR #1](https://github.com/somay-jalan/yash/blob/96acac138f25a82d72d892604d355348b31237d4/designs/mhcflurry-presentation/tables/regions.tsv) with [PR #2](tables/regions.tsv) within that group, using unrounded scores for sorting.
+**Both methods selected the same 24 regions.** Among the 13 paired DNA/RNA regions with expression weights, three changed rank. The table compares [PR #1](https://github.com/somay-jalan/yash/blob/96acac138f25a82d72d892604d355348b31237d4/designs/mhcflurry-presentation/tables/regions.tsv) with [PR #2](tables/regions.tsv) within that group, using unrounded scores for sorting.
 
 | Region | PR #1 rank | PR #2 rank | PR #1 weighted score | PR #2 weighted score |
 |---|---:|---:|---:|---:|
@@ -94,7 +69,7 @@ PRAME, NBPF14 and the frameshift fusion have expression weights but no other wei
 
 **I still have no validated ensemble threshold corresponding to the 500 nM binding-affinity criterion.** An average rank depends on which candidates compete. A high rank alone cannot tell us whether any peptide in a region is likely enough to be presented.
 
-As in PR #1, every eligible event contributes a window. Both drafts retain all 22 Design #4 events, move the CDH1–NRG1 frameshift window from zero-based start 511 to 543 and add SERPINA1 and CTDSP2. The [affinity control](tables/comparison.tsv) also includes those two when its cutoff is removed. Their inclusion follows from dropping the cutoff. The fusion window illustrates a separate limitation of summing points. It contains 66 eligible targets instead of 52, so its total increases even as its average per target falls. A future analysis should choose a threshold on separate development data and test ligand recovery and false positives on independent experiments.
+SERPINA1 and CTDSP2 enter both proposals when the original affinity cutoff is removed. The [affinity control](tables/comparison.tsv) also retains them without that cutoff. Choosing a threshold and validating it on independent data remains open.
 
 ## Reproduce the work
 
@@ -106,7 +81,7 @@ python3 -B designs/presentation-rank-support/benchmark/replay.py
 python3 -B designs/presentation-rank-support/benchmark/replay.py --stats
 ```
 
-[Peptide contexts](tables/peptides.tsv) and [allele-level scores](tables/peptide-hla.tsv) show the inputs to the ranking. The [window table](tables/windows.tsv) connects those contexts to events through query IDs. See the [exclusion ledger](tables/excluded.tsv) for evidence decisions.
+[Peptide contexts](tables/peptides.tsv) and [allele-level scores](tables/peptide-hla.tsv) show the inputs to the ranking. The [candidate table](tables/windows.tsv) and [exclusion ledger](tables/excluded.tsv) record the selection decisions.
 
 ### Recompute YASH training overlap
 
@@ -116,8 +91,6 @@ Obtain the MHCflurry, NetMHCpan and MUNIS training files listed in the [benchmar
 W=work/validation
 python3 -B designs/presentation-ensemble/training_overlap.py "$W/models" "$W/NetMHCpan_train" "$W/el_train.csv"
 ```
-
-The script joins `query_ids` in eligible windows to the sequences in `peptides.tsv` and counts each distinct short sequence once. It repeats the count using only rows where `chosen=True`. Both counts include eligible targets only. They exclude linkers, junctions between regions and other peptides from a hypothetical assembled sequence.
 
 ### Reproduce the PR #1 comparison
 

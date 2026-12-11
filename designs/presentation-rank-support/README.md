@@ -18,10 +18,6 @@ The [splice and CTA audits](../design-3-read-audit/outputs/) cover five candidat
 
 Each candidate contributes 8–11-mers overlapping the source target. Junctions of zero width require residues on both sides. We preserve the relevant recorded reference and patient-normal exclusions. For the reconstructed spans we also scan fusion targets against Ensembl release 103 and the archived patient-normal contexts. For the intentional self antigen PRAME we allow a PRAME match and reject matches to other genes in the additional reference scan. This conservative choice need not reproduce a broader historical CTA exemption. The repository's [hydropathy screen](../../src/yash_vaccine/hydrophobicity.py) excludes any window with a 19-residue mean above 1.6. The separate evidence ledger includes failures that never yielded a window.
 
-## Which sequences count toward training overlap?
-
-The [local audit](../presentation-ensemble/training_overlap.py) counts 2,914 distinct 8–11-residue peptide sequences across eligible windows. The [selection function](rerank.py#L112-L140) groups windows by event and chooses the one with the highest point sum. The 24 winners contain 920 distinct targets from the original pool. A peptide present in both a winning and a losing window counts once in each pool. There is no peptide quota. The [overlap results and commands](../presentation-ensemble/README.md#recompute-yash-training-overlap) use the same exact-sequence rule as the benchmark. Only the external benchmark removes matches.
-
 ## Ranking and controls
 
 The common pool has **2,914 distinct peptide sequences and 3,136 distinct peptide plus flank combinations**. Each combination contains the available source sequence up to 15 residues on either side, without artificial padding. Overlapping windows reuse identical combinations. There are 222 sequences with two contexts. The rank denominator is therefore 3,136. We rank across the entire eligible pool on each of [six HLA-I alleles](../../data/hla/class-I.tsv). Shorter-context predictors reuse their scores for identical inputs and receive tied ranks when expanded onto this pool.
