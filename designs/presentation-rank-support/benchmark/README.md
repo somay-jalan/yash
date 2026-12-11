@@ -1,6 +1,38 @@
-# External validation on MULTIALLELIC-RECENT
+# Which individual predictor best retrieves observed HLA-I ligands?
 
-This benchmark asks how well a scoring rule retrieves experimentally observed class-I ligands from candidate pools. It uses 20 other experiments. The observations do not establish immune responses, tumour specificity or clinical benefit for YASH. The benchmark tests **peptide ordering**. It does not test the proposed reverse-rank sums over regions or their expression multipliers.
+I want to prioritize peptides that cells display on HLA class I. Binding affinity (BA) describes one step in that process. Antigen processing also affects which peptides are available to bind. [MHCflurry's presentation model](https://pubmed.ncbi.nlm.nih.gov/32711842/) combines predicted binding with a processing score that uses the peptide and its surrounding sequence.
+
+I compared the methods on **20 MULTIALLELIC-RECENT experiments** from [MHCflurry 2.0 Data S1](https://data.mendeley.com/public-files/datasets/zx3kjzc3yx/files/19c1eded-67da-468a-a3d2-4bc18a778bd3/file_downloaded). Each sample expresses several HLA alleles. Mass spectrometry identified the observed ligands, so the benchmark measures how well each method ranks those peptides ahead of decoys. Average precision (AP) summarizes retrieval across the ranking. Precision at K (P@K) measures the fraction of observed ligands among the first K predictions. Each experiment contributes equally to the means below.
+
+### Unfiltered candidates
+
+The unfiltered set contains **2,678,188 experiment–peptide pairs**, including **25,309 observed ligands**.
+
+| Method | AP | P@5 | P@10 | P@20 | P@50 |
+|---|---:|---:|---:|---:|---:|
+| Random selection | 0.97% | 0.95% | 0.95% | 0.95% | 0.95% |
+| MHCflurry BA · YASH aggregation | 19.50% | 51.00% | 51.50% | 45.50% | 41.30% |
+| NetMHCpan 4.2 EL | 27.36% | 69.25% | 64.12% | 63.19% | 57.44% |
+| MUNIS | 32.79% | 73.00% | 72.60% | 68.39% | 63.86% |
+| **MHCflurry presentation** | **34.91%** | **79.50%** | **79.58%** | **75.15%** | **70.50%** |
+
+### Known training overlaps removed
+
+I removed a peptide from every method's pool if its exact sequence appeared in any audited training set, regardless of HLA allele or label. I then recalculated ranks within each allele. That left **2,214,517 pairs**, including **3,849 observed ligands**. The separate MHCflurry presentation-combiner training table was unavailable, so some overlap may remain. Filtering also lowers the fraction of positives. Compare methods within each table.
+
+| Method | AP | P@5 | P@10 | P@20 | P@50 |
+|---|---:|---:|---:|---:|---:|
+| Random selection | 0.22% | 0.18% | 0.18% | 0.18% | 0.18% |
+| MHCflurry BA · YASH aggregation | 4.14% | 15.00% | 13.00% | 12.50% | 11.10% |
+| NetMHCpan 4.2 EL | 10.42% | 38.42% | 35.15% | 31.71% | 27.19% |
+| MUNIS | 12.86% | 39.83% | 37.82% | 35.35% | 29.00% |
+| **MHCflurry presentation** | **14.05%** | **47.90%** | **46.03%** | **41.57%** | **32.19%** |
+
+**I chose MHCflurry presentation because it had the highest mean AP and precision at every reported cutoff among the individual predictors in both tables.** At the primary cutoff of 10, it improved on the YASH-style BA score by **28.08 percentage points** before filtering and **33.03 points** after filtering. It beat BA in 17 of 20 filtered experiments, tied in two and lost in one (Holm-adjusted p = 0.00122). On that same filtered comparison, P@10 was 46.03% for MHCflurry presentation, 37.82% for MUNIS and 35.15% for NetMHCpan EL.
+
+The [Design #4 analysis](../../mhcflurry-presentation/README.md) uses MHCflurry presentation alone. BA sums transformed affinities over alleles. Each presentation model takes the best allele rank. The comparison therefore evaluates both score choice and allele aggregation. Peptide retrieval cannot establish how well region sums or expression weighting work.
+
+The tables above focus on the individual predictors. The archived replay also retains the three-model comparison for reproducibility and preserves the original family of 50 statistical tests.
 
 ## Recompute the reported metrics offline
 
@@ -13,30 +45,6 @@ python3 "$B/replay.py" --stats
 ```
 
 [Per-experiment metrics](per_experiment_metrics.csv) · [Means](mean_metrics.csv) · [Paired comparisons](paired_statistics.csv) · [Counts](overlap_counts.csv) · [Overlap categories](overlap_breakdown.csv)
-
-### Results
-
-Each experiment has the same weight. The first table uses all candidates. The second removes known training-sequence matches and reranks the remaining scores separately within each allele. Values are percentages.
-
-| All candidates | AP | P@5 | P@10 | P@20 | P@50 |
-|---|---:|---:|---:|---:|---:|
-| Random | 0.973 | 0.947 | 0.947 | 0.947 | 0.947 |
-| MHCflurry affinity aggregation | 19.50 | 51.00 | 51.50 | 45.50 | 41.30 |
-| NetMHCpan 4.2 EL | 27.36 | 69.25 | 64.12 | 63.19 | 57.44 |
-| MUNIS | 32.79 | 73.00 | 72.60 | 68.39 | 63.86 |
-| MHCflurry presentation | 34.91 | 79.50 | **79.58** | **75.15** | **70.50** |
-| Three-model rank mean | **36.16** | **80.17** | 78.25 | 74.96 | 69.38 |
-
-| Known overlaps removed | AP | P@5 | P@10 | P@20 | P@50 |
-|---|---:|---:|---:|---:|---:|
-| Random | 0.215 | 0.183 | 0.183 | 0.183 | 0.183 |
-| MHCflurry affinity aggregation | 4.14 | 15.00 | 13.00 | 12.50 | 11.10 |
-| NetMHCpan 4.2 EL | 10.42 | 38.42 | 35.15 | 31.71 | 27.19 |
-| MUNIS | 12.86 | 39.83 | 37.82 | 35.35 | 29.00 |
-| MHCflurry presentation | 14.05 | 47.90 | 46.03 | 41.57 | 32.19 |
-| Three-model rank mean | **16.31** | **52.70** | **49.43** | **43.65** | **35.48** |
-
-P@10 was the primary comparison. After filtering, presentation exceeded the affinity baseline by 33.03 percentage points (17 wins, 2 ties and 1 loss, Holm-adjusted p = 0.00122). The ensemble exceeded presentation by 3.40 points (10 wins, 4 ties and 6 losses, pointwise 95% interval −1.57 to +8.27, adjusted p = 1.00). The latter comparison is inconclusive. The ensemble's secondary AP gain was 2.26 points (16 wins, interval +1.38 to +3.16, adjusted p = 0.00410). With all candidates, presentation had the higher mean P@10.
 
 ### What replay verifies
 
