@@ -53,7 +53,7 @@ With all candidates, the ensemble led on AP and P@5. PR #1 led on P@10, P@20 and
 
 ## How did the region rankings change?
 
-**Both methods selected the same 24 regions.** Among the 13 paired DNA/RNA regions with expression weights, three changed rank. The table compares [PR #1](https://github.com/somay-jalan/yash/blob/96acac138f25a82d72d892604d355348b31237d4/designs/mhcflurry-presentation/tables/regions.tsv) with [PR #2](tables/regions.tsv) within that group, using unrounded scores for sorting.
+Among the 13 paired DNA/RNA regions with expression weights, three changed rank. The table compares [PR #1](https://github.com/somay-jalan/yash/blob/96acac138f25a82d72d892604d355348b31237d4/designs/mhcflurry-presentation/tables/regions.tsv) with [PR #2](tables/regions.tsv) within that group, using unrounded scores for sorting.
 
 | Region | PR #1 rank | PR #2 rank | PR #1 weighted score | PR #2 weighted score |
 |---|---:|---:|---:|---:|
@@ -158,7 +158,3 @@ Use a new output directory for a fresh run. Compare its regions and windows to t
 python3 -B designs/presentation-ensemble/run.py --fresh work/selection-run --output work/presentation-ensemble-fresh
 diff -u designs/presentation-ensemble/tables/regions.tsv work/presentation-ensemble-fresh/regions.tsv
 ```
-
-## Shared-code or evidence changes
-
-The analysis uses the same eligibility and expression rules as PR #1. The earlier transcript discovery and limited RNA audits restrict which candidates could be reconstructed. The overlap audit reads local files and has no effect on selection. Existing designs and shared evidence are unchanged. The analysis ends at region selection.
