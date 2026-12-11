@@ -10,7 +10,7 @@ The [audit](training_overlap.py) includes all training labels and matches sequen
 
 ## Approach
 
-I combined **MHCflurry presentation, NetMHCpan 4.2 EL and flanked MUNIS**. The three models report scores on different scales. Averaging ranks gives the models equal weight without having to calibrate their raw scores against each other.
+I combined **MHCflurry presentation, NetMHCpan 4.2 EL and flanked MUNIS**. All three return scores between 0 and 1. I have not established that the same score corresponds to the same likelihood of presentation across models. Averaging ranks gives each model equal weight based on how it orders the candidates.
 
 1. Rank peptides within each HLA allele for each model, highest score first. Ties share their average rank.
 2. Average the three ranks **on the same allele**. For example, ranks 2, 5 and 8 on one allele give a mean rank of 5.
